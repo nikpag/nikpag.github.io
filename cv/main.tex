@@ -197,12 +197,67 @@ anchorcolor = \linkColor]{hyperref}
 	}%
 }
 \makeatother
-\newcommand{\entryNeedspace}{\par\Needspace{2\baselineskip}}
-\newenvironment{fellowshipItem}{\entryNeedspace}{\par\fellowshipVSpace} % Less vertical space between fellowships
+%%% Keeping every CV item on one page
+% An item is one entry: heading, dates, supervisor or professor, description.
+% Each item environment below (fellowshipItem, menteeItem, publicationItem,
+% rSubsection, serviceItem, teachingItem) passes its body to \cvKeepItem, which
+% typesets the body once in a scratch box to measure its height, starts a new
+% page if what is left of the current one is shorter (\Needspace), and then
+% typesets it for real, so an item never breaks across pages.
+% It also writes the pages each item starts and ends on to \jobname.items as the
+% pages are shipped out; check_item_breaks.py reads that file after the build,
+% and `make -C cv` fails if any item starts and ends on different pages.
+\makeatletter
+\newcounter{cvitem}
+\newsavebox{\cv@itembox}
+\newlength{\cv@itemneed}
+\newif\ifcv@itemstartpending
+\newwrite\cv@itemsfile
+\AtBeginDocument{\immediate\openout\cv@itemsfile=\jobname.items\relax}
+% Writes "item <n> <kind> endline <line> <start|end> page <page>"; the page is
+% expanded when the page is shipped out, so it is the page the mark lands on.
+\newcommand{\cv@itemmark}[1]{%
+	\edef\cv@itemwrite{\noexpand\write\cv@itemsfile{item \arabic{cvitem} \cv@itemkind\space endline \cv@itemline\space #1 page \noexpand\thepage}}%
+	\cv@itemwrite
+}
+% The start mark goes into the item's first line (through \everypar), so it
+% always lands on the page that line is on.
+\newcommand{\cv@itemstartmark}{%
+	\ifcv@itemstartpending\global\cv@itemstartpendingfalse\cv@itemmark{start}\fi
+}
+% #1 item kind, #2 space after the item, #3 the item's body
+\NewDocumentCommand{\cvKeepItem}{m m +m}{%
+	\par
+	\stepcounter{cvitem}%
+	\edef\cv@itemkind{#1}%
+	\edef\cv@itemline{\the\inputlineno}%
+	% Measure: typeset the body in a box the way it is typeset on the page,
+	% starting from the current depth, so the box's height is the space the
+	% item needs down to its last baseline.
+	\setlength{\cv@itemneed}{\prevdepth}%
+	\begingroup
+		\setbox\cv@itembox=\vbox{%
+			\everypar{}%
+			\@totalleftmargin\z@
+			\hsize\linewidth
+			\prevdepth\cv@itemneed
+			#3\par
+		}%
+		\global\cv@itemneed=\ht\cv@itembox
+	\endgroup
+	\Needspace{\cv@itemneed}%
+	\global\cv@itemstartpendingtrue
+	\everypar\expandafter{\the\everypar\cv@itemstartmark}%
+	#3\par
+	\cv@itemmark{end}%
+	#2%
+}
+\makeatother
+\NewDocumentEnvironment{fellowshipItem}{+b}{\cvKeepItem{fellowshipItem}{\fellowshipVSpace}{#1}}{} % Less vertical space between fellowships
 \newenvironment{jobDuties}{\descriptionVSpace}{\par}
-\newenvironment{menteeItem}{\entryNeedspace}{\par\menteeVSpace} % Less vertical space between mentees
+\NewDocumentEnvironment{menteeItem}{+b}{\cvKeepItem{menteeItem}{\menteeVSpace}{#1}}{} % Less vertical space between mentees
 \newenvironment{projectDescription}{\descriptionVSpace}{\par}
-\newenvironment{publicationItem}{\entryNeedspace}{\par\publicationVSpace} % Less vertical space between publications
+\NewDocumentEnvironment{publicationItem}{+b}{\cvKeepItem{publicationItem}{\publicationVSpace}{#1}}{} % Less vertical space between publications
 \newenvironment{rSection}[1]{%
 	\par
 	\setCvSectionHeader{#1}%
@@ -222,10 +277,10 @@ anchorcolor = \linkColor]{hyperref}
 	}%
 	\item[\usebox{\cvsectionheaderbox}]%
 }{\end{list}\sectionVSpace\par}
-\newenvironment{rSubsection}{\entryNeedspace}{\par\subsectionVSpace} 
+\NewDocumentEnvironment{rSubsection}{+b}{\cvKeepItem{rSubsection}{\subsectionVSpace}{#1}}{}
 \newenvironment{seminarDescription}{\descriptionVSpace}{\par}
-\newenvironment{serviceItem}{\entryNeedspace}{\par\serviceVSpace} % Less vertical space between service items
-\newenvironment{teachingItem}{\entryNeedspace}{\par\teachingVSpace} % Less vertical space between teaching items
+\NewDocumentEnvironment{serviceItem}{+b}{\cvKeepItem{serviceItem}{\serviceVSpace}{#1}}{} % Less vertical space between service items
+\NewDocumentEnvironment{teachingItem}{+b}{\cvKeepItem{teachingItem}{\teachingVSpace}{#1}}{} % Less vertical space between teaching items
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -412,7 +467,7 @@ anchorcolor = \linkColor]{hyperref}
 		\begin{publicationItem}
 			\href{https://arxiv.org/abs/2610.26676}{\paperTitle{Which Model for Which Role? Cost-Efficient Pareto Recommendation for LLM Agentic Workflows}}
 
-			\authors{Qian Xie, Wenyue Hua, Yueli He, Sripad Karne, Armaan Agrawal, \me, Eugene Wu, Kostis Kaffes, Tianyi Peng, Nairen Cao}
+			\authors{Qian Xie, Yueli He, Wenyue Hua, Sripad Karne, Armaan Agrawal, \me, Eugene Wu, Kostis Kaffes, Tianyi Peng, Nairen Cao}
 
 			\venue{NeurIPS 2026 Workshop on Resource-Aware Agentic AI (RAAAI 2026)}
 		\end{publicationItem}
@@ -438,7 +493,7 @@ anchorcolor = \linkColor]{hyperref}
 		\end{publicationItem}
 
 		\begin{publicationItem}
-			\href{https://saa2025.github.io/papers/Cortex%20-%20Workflow-Aware%20Resource%20Pooling%20and%20Scheduling%20for%20Agentic%20Serving.pdf}{\paperTitle{Cortex: Workflow-Aware Resource Pooling and Scheduling for Agentic Serving}}
+			\href{https://saa2025.github.io/papers/Cortex\%20-\%20Workflow-Aware\%20Resource\%20Pooling\%20and\%20Scheduling\%20for\%20Agentic\%20Serving.pdf}{\paperTitle{Cortex: Workflow-Aware Resource Pooling and Scheduling for Agentic Serving}}
 
 			\authors{\me, Yeounoh Chung, Kostis Kaffes, Arvind Krishnamurthy}
 
@@ -476,6 +531,20 @@ anchorcolor = \linkColor]{hyperref}
 
 	\begin{rSection}{Teaching}
 		\begin{teachingItem}
+			\institution{Columbia University} \hfill \singleDate{Fall 2026}
+
+			\teachingRole{Project Mentor} \hfill \place{New York, NY, US}
+
+			\stitle{Course} \href{https://daplab.cs.columbia.edu/agentic-systems/}{COMS 6113: Topics in Agentic Systems}
+
+			\stitle{Professor} \href{https://www.cs.columbia.edu/~kkaffes/index.html}{Kostis Kaffes}
+
+			\begin{jobDuties}
+				Mentored two student teams, of 4--5 students each, through semester-long research projects on LLM serving and model routing for agentic workflows.
+			\end{jobDuties}
+		\end{teachingItem}
+
+		\begin{teachingItem}
 			\institution{Columbia University} \hfill \singleDate{Fall 2025}
 
 			\teachingRole{Teaching Assistant} \hfill \place{New York, NY, US}
@@ -490,7 +559,7 @@ anchorcolor = \linkColor]{hyperref}
 
 			\teachingRole{Teaching Assistant} \hfill \place{New York, NY, US}
 
-			\stitle{Course} \href{https://w6113.github.io/}{Agentic Systems Made Real}
+			\stitle{Course} \href{https://w6113.github.io/website_spring2025/}{Agentic Systems Made Real}
 
 			\stitle{Professors} \href{https://www.cs.columbia.edu/~ewu/}{Eugene Wu}, \href{https://www.cs.columbia.edu/~kkaffes/index.html}{Kostis Kaffes}
 		\end{teachingItem}
@@ -498,15 +567,15 @@ anchorcolor = \linkColor]{hyperref}
 		\begin{teachingItem}
 			\institution{Brown University} \hfill \singleDate{Fall 2024}
 
-			\teachingRole{Teaching Assistant} \hfill \place{Providence, RI, US}
+			\teachingRole{Project Mentor} \hfill \place{Providence, RI, US}
 
-			\stitle{Course} \href{https://cs.brown.edu/courses/csci2952r/}{Systems Transforming Systems}
+			\stitle{Course} \href{https://cs.brown.edu/courses/csci2952r/2024/}{Systems Transforming Systems}
 
 			\stitle{Professor} \href{https://nikos.vasilak.is}{Nikos Vasilakis}
 
 			\begin{jobDuties}
-				Guided students through a systems research project, including implementation, evaluation, and paper writing.
-				Paper submitted to USENIX ATC 2025.
+				Mentored students through a research project on serverless shell scripting, from implementation and evaluation to paper writing.
+				The resulting paper was submitted to USENIX ATC 2025.
 			\end{jobDuties}
 		\end{teachingItem}
 
@@ -675,7 +744,7 @@ anchorcolor = \linkColor]{hyperref}
 
 	\begin{rSection}{Invited Talks}
 		\begin{rSubsection}
-			\talk{VineLM: Trie-Based Fine-Grained Control for Agentic Workflows} \hfill \singleDate{May 2025}
+			\talk{VineLM: Trie-Based Fine-Grained Control for Agentic Workflows} \hfill \singleDate{May 2026}
 
 			\event{\href{https://lsd.ucsc.edu/lsd-seminar/2026sp/}{Languages, Systems, and Data Seminar @ University of California, Santa Cruz}}
 
